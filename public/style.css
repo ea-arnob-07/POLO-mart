@@ -470,6 +470,24 @@ html:lang(en) .announcement-text {
   box-shadow: 0 8px 20px rgba(38, 63, 85, 0.3);
 }
 
+#hero-shop-cta {
+  display: grid;
+  grid-template-columns: 18px max-content 18px;
+  column-gap: 4px;
+  padding-inline: 12px;
+}
+
+#hero-shop-cta svg {
+  grid-column: 1;
+  justify-self: center;
+}
+
+#hero-shop-cta span {
+  grid-column: 2;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .btn-secondary {
   display: inline-flex;
   align-items: center;
@@ -489,6 +507,10 @@ html:lang(en) .announcement-text {
   background: var(--c-cream-surface);
   border-color: var(--c-forest-green);
   color: var(--c-forest-green);
+}
+
+#hero-bundles-cta {
+  text-align: center;
 }
 
 .hero-trust-list {
@@ -2918,6 +2940,26 @@ a:focus-visible {
 @media (max-width: 360px) {
   .header-main {
     padding-inline: 5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-caption {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .hero-caption > div {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .add-cart-btn {
+    flex: 0 0 auto;
+    gap: 4px;
+    padding: 5px 9px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
   }
 }
 

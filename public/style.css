@@ -213,14 +213,14 @@ html:lang(en) .announcement-text {
 .announcement-contact {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
+  min-height: 28px;
   flex: 0 0 auto;
   color: var(--c-gold);
 }
 
 .announcement-contact {
   gap: 6px;
-  padding: 4px 14px;
+  padding: 3px 10px;
   border-inline-start: 1px solid rgba(255, 255, 255, 0.22);
   font-weight: 600;
   white-space: nowrap;
@@ -342,9 +342,9 @@ html:lang(en) .announcement-text {
   align-items: center;
   background: var(--c-cream-surface);
   border: 1px solid var(--c-border);
-  padding: 3px 8px;
+  padding: 3px 7px;
   border-radius: var(--radius-pill);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--c-forest-green);
   transition: all var(--transition-fast);
@@ -360,13 +360,13 @@ html:lang(en) .announcement-text {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--c-forest-green);
   color: var(--c-white);
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: var(--radius-pill);
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   transition: all var(--transition-normal);
   box-shadow: var(--shadow-sm);
 }
@@ -380,10 +380,10 @@ html:lang(en) .announcement-text {
 .cart-badge {
   background: var(--c-gold);
   color: var(--c-forest-dark);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
-  min-width: 18px;
-  height: 18px;
+  min-width: 16px;
+  height: 16px;
   border-radius: var(--radius-pill);
   display: flex;
   align-items: center;
@@ -396,7 +396,7 @@ html:lang(en) .announcement-text {
   display: none;
   background: none;
   border: none;
-  padding: 8px;
+  padding: 6px;
   color: var(--c-text-primary);
 }
 
@@ -444,7 +444,7 @@ html:lang(en) .announcement-text {
 .hero-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 36px;
 }
@@ -453,13 +453,13 @@ html:lang(en) .announcement-text {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   background: var(--c-forest-green);
   color: var(--c-white);
-  padding: 13px 28px;
+  padding: 10px 22px;
   border-radius: var(--radius-pill);
   font-weight: 700;
-  font-size: 1.02rem;
+  font-size: 0.96rem;
   transition: all var(--transition-normal);
   box-shadow: 0 4px 14px rgba(38, 63, 85, 0.25);
 }
@@ -474,14 +474,14 @@ html:lang(en) .announcement-text {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   background: var(--c-cream-card);
   border: 1.5px solid var(--c-border);
   color: var(--c-text-primary);
-  padding: 12px 24px;
+  padding: 10px 20px;
   border-radius: var(--radius-pill);
   font-weight: 600;
-  font-size: 1rem;
+  font-size: 0.94rem;
   transition: all var(--transition-fast);
 }
 
@@ -641,10 +641,10 @@ html:lang(en) .announcement-text {
 }
 
 .tab-btn {
-  padding: 9px 22px;
+  padding: 7px 16px;
   border-radius: var(--radius-pill);
   font-weight: 700;
-  font-size: 0.96rem;
+  font-size: 0.9rem;
   color: var(--c-text-secondary);
   background: var(--c-cream-surface);
   border: 1px solid var(--c-border);
@@ -733,9 +733,9 @@ html:lang(en) .announcement-text {
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid var(--c-border);
   color: var(--c-forest-dark);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 6px 14px;
+  padding: 5px 11px;
   border-radius: var(--radius-pill);
   opacity: 0;
   transform: translateY(8px);
@@ -840,12 +840,12 @@ html:lang(en) .announcement-text {
 .add-cart-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--c-forest-green);
   color: var(--c-white);
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-radius: var(--radius-pill);
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   font-weight: 700;
   transition: all var(--transition-fast);
 }
@@ -1012,7 +1012,7 @@ html:lang(en) .announcement-text {
 .close-drawer-btn {
   background: none;
   border: none;
-  padding: 6px;
+  padding: 4px;
   color: var(--c-text-muted);
   cursor: pointer;
   border-radius: 50%;
@@ -1020,6 +1020,11 @@ html:lang(en) .announcement-text {
   align-items: center;
   justify-content: center;
   transition: all var(--transition-fast);
+}
+
+.close-drawer-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .close-drawer-btn:hover {
@@ -1125,6 +1130,7 @@ html:lang(en) .announcement-text {
   border: none;
   cursor: pointer;
   margin-top: 6px;
+  padding: 3px 4px;
   display: block;
 }
 
@@ -1154,16 +1160,16 @@ html:lang(en) .announcement-text {
 
 .checkout-btn {
   width: 100%;
-  padding: 14px;
+  padding: 10px;
   background: var(--c-forest-green);
   color: var(--c-white);
   border-radius: var(--radius-pill);
-  font-size: 1.05rem;
+  font-size: 0.96rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   transition: all var(--transition-fast);
 }
 
@@ -1453,16 +1459,21 @@ html:lang(en) .announcement-text {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   background: #25D366;
   color: #FFFFFF;
-  padding: 12px 24px;
+  padding: 10px 20px;
   border-radius: var(--radius-pill);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 0.94rem;
   margin-top: 16px;
   transition: all var(--transition-fast);
   box-shadow: 0 4px 14px rgba(37, 211, 102, 0.3);
+}
+
+.whatsapp-action-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .whatsapp-action-btn:hover {
@@ -1696,8 +1707,8 @@ html:lang(en) .announcement-text {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1707,6 +1718,11 @@ html:lang(en) .announcement-text {
   opacity: 0.82;
   transform: translateY(-50%);
   transition: opacity var(--transition-fast);
+}
+
+.hero-carousel-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .hero-carousel-btn:hover {
@@ -1920,17 +1936,17 @@ html:lang(en) .announcement-text {
 }
 
 .bundle-add-btn {
-  margin-top: 14px;
+  margin-top: 12px;
   background: var(--c-forest-green);
   color: #FFFFFF;
-  padding: 12px;
+  padding: 9px;
   border-radius: var(--radius-sm);
   font-weight: 700;
-  font-size: 0.94rem;
+  font-size: 0.9rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   transition: all var(--transition-fast);
   width: 100%;
 }
@@ -2025,12 +2041,12 @@ html:lang(en) .announcement-text {
 }
 
 .qty-btn {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--c-forest-dark);
   background: transparent;
@@ -2043,10 +2059,10 @@ html:lang(en) .announcement-text {
 }
 
 .qty-num {
-  width: 32px;
+  width: 28px;
   text-align: center;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   color: var(--c-text-primary);
   user-select: none;
 }
@@ -2054,21 +2070,21 @@ html:lang(en) .announcement-text {
 .card-action-btns-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
   margin-top: 4px;
 }
 
 .btn-card-add {
   background: var(--c-forest-green);
   color: #FFFFFF;
-  padding: 9px 8px;
+  padding: 7px 6px;
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   transition: background var(--transition-fast);
   cursor: pointer;
 }
@@ -2080,14 +2096,14 @@ html:lang(en) .announcement-text {
 .btn-card-buynow {
   background: var(--c-maroon);
   color: #FFFFFF;
-  padding: 9px 8px;
+  padding: 7px 6px;
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   transition: background var(--transition-fast);
   cursor: pointer;
 }
@@ -2289,14 +2305,14 @@ html:lang(en) .announcement-text {
   margin-top: auto;
   background: var(--c-maroon);
   color: #FFFFFF;
-  padding: 10px 14px;
+  padding: 8px 11px;
   border-radius: var(--radius-sm);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   transition: background var(--transition-fast);
   cursor: pointer;
 }
@@ -2402,8 +2418,8 @@ html:lang(en) .announcement-text {
   bottom: 24px;
   right: 24px;
   z-index: 85;
-  width: 58px;
-  height: 58px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: #25D366;
   color: #FFFFFF;
@@ -2412,6 +2428,11 @@ html:lang(en) .announcement-text {
   justify-content: center;
   box-shadow: 0 6px 20px rgba(37, 211, 102, 0.45);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s;
+}
+
+.floating-whatsapp-btn svg {
+  width: 26px;
+  height: 26px;
 }
 
 .floating-whatsapp-btn:hover {
@@ -2451,12 +2472,18 @@ html:lang(en) .announcement-text {
   left: 0;
   width: 100%;
   background: rgba(24, 43, 61, 0.98);
-  padding: 10px 16px;
+  padding: 8px 12px;
   z-index: 80;
   border-top: 1px solid var(--c-gold);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
   justify-content: space-between;
   align-items: center;
+}
+
+.mobile-bottom-bar .btn-primary {
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  white-space: nowrap;
 }
 
 /* ----------------------------------------------------
@@ -2510,13 +2537,13 @@ html:lang(en) .announcement-text {
     gap: 6px;
   }
   .cart-toggle-btn {
-    gap: 5px;
-    padding: 5px 9px;
-    font-size: 0.78rem;
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 0.76rem;
   }
   .cart-toggle-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
   }
   .main-nav {
     display: none;
@@ -2547,8 +2574,8 @@ html:lang(en) .announcement-text {
   .floating-whatsapp-btn {
     bottom: 74px;
     right: 18px;
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
   }
   .catalog-toolbar {
     flex-direction: column;
@@ -2820,8 +2847,8 @@ a:focus-visible {
 }
 
 .product-photo-options button {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   padding: 1px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-sm);

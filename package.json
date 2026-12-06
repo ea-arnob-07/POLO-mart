@@ -1,0 +1,25 @@
+{
+  "name": "polo-mart",
+  "version": "1.0.0",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node server/server.js",
+    "build": "npm rebuild sqlite3 --build-from-source",
+    "test": "node tests/test_suite.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "POLO mart bilingual clothing and accessories storefront",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.8",
+    "express": "^5.3.0",
+    "sqlite3": "5.1.7"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

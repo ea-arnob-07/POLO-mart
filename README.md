@@ -98,6 +98,18 @@ Uploaded images can be JPG, PNG, or WebP up to 5 MB. Product and site images can
 - On an existing install, change the default admin password in the dashboard before exposing the service publicly. Setting `ADMIN_PASSWORD` does not replace an existing account's password.
 - With `NODE_ENV=production`, the app uses secure session cookies and must be served over HTTPS.
 
+### Deploy to Render
+
+The repository includes a Render Blueprint in `render.yaml`. It configures the Node service, binds it to Render's public interface, and stores the SQLite database and uploads on a persistent disk.
+
+1. In the [Render Dashboard](https://dashboard.render.com), create a **Blueprint** and connect this repository's `main` branch.
+2. Set `ADMIN_PASSWORD` when prompted. Use a unique password with at least 12 characters.
+3. Review Render's current service and disk billing, then confirm deployment. Persistent disks require a paid web service.
+4. After the first deployment, open the generated `onrender.com` URL and sign in at `/admin` with username `admin` and the password you configured.
+5. Update the store's contact, payment, product, and delivery information in the admin dashboard before sharing the site.
+
+The Render service starts with a fresh SQLite database; the local `data/` directory is not pushed to GitHub or uploaded automatically. The application seeds its starter catalogue on first run. If you need to migrate an existing store, back up and transfer its database and uploads separately and securely.
+
 ## API overview
 
 | Method | Endpoint | Purpose |

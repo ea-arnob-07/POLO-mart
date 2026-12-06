@@ -13,14 +13,8 @@
     {
       "binding": "DB",
       "database_name": "polo-mart",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "37c033b0-e7e6-4202-8144-ecd5bb77f90b",
       "migrations_dir": "cloudflare/migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "UPLOADS",
-      "bucket_name": "polo-mart-uploads"
     }
   ],
   "observability": {

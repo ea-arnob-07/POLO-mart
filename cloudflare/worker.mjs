@@ -21,6 +21,7 @@ const { buildWorkbook } = workbookModule;
 
 const COOKIE_NAME = 'polo_mart_admin_session';
 const SESSION_SECONDS = 24 * 60 * 60;
+const MAX_UPLOAD_BYTES = 1_500_000;
 const IMAGE_TYPES = {
   'image/png': {
     extension: 'png',
@@ -943,13 +944,14 @@ async function websiteApi(request, env, pathname, admin, body) {
   if (request.method === 'POST' && pathname === '/api/admin/images') {
     const type = (request.headers.get('content-type') || '').split(';')[0].trim();
     const format = Object.hasOwn(IMAGE_TYPES, type) ? IMAGE_TYPES[type] : null;
-    const data = await requestBytes(request, 5 * 1024 * 1024);
+    const data = await requestBytes(request, MAX_UPLOAD_BYTES);
     if (!format || !format.valid(data)) {
-      throw new InputError('Upload a JPG, PNG or WebP image up to 5 MB.');
+      throw new InputError('Upload a JPG, PNG or WebP image up to 1.5 MB.');
     }
-    if (!env.UPLOADS) throw new Error('R2 binding UPLOADS is not configured.');
     const name = `${crypto.randomUUID()}.${format.extension}`;
-    await env.UPLOADS.put(name, data, { httpMetadata: { contentType: type } });
+    await queryRun(env, `
+      INSERT INTO uploads (filename, content_type, data) VALUES (?, ?, ?)
+    `, [name, type, data.buffer]);
     return json({ url: '/uploads/' + name }, 201);
   }
   return null;
@@ -1209,15 +1211,15 @@ async function adminApi(request, env, pathname) {
 async function serveUpload(request, env, pathname) {
   const name = pathname.slice('/uploads/'.length);
   if (!/^[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp)$/i.test(name)) return new Response('Not found', { status: 404 });
-  if (!env.UPLOADS) throw new Error('R2 binding UPLOADS is not configured.');
-  const object = await env.UPLOADS.get(name);
-  if (!object) return new Response('Not found', { status: 404 });
+  const image = await queryGet(env, `
+    SELECT content_type, data FROM uploads WHERE filename = ?
+  `, [name]);
+  if (!image) return new Response('Not found', { status: 404 });
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set('ETag', object.httpEtag);
+  headers.set('Content-Type', image.content_type);
   headers.set('Cache-Control', 'public, max-age=2592000, immutable');
   headers.set('X-Content-Type-Options', 'nosniff');
-  return new Response(object.body, { headers });
+  return new Response(image.data, { headers });
 }
 
 async function handle(request, env) {
@@ -1243,7 +1245,7 @@ async function handle(request, env) {
       if (!page.ok) return page;
       const html = (await page.text()).replace(
         '<meta name="admin-auth-mode" content="password">',
-        '<meta name="admin-auth-mode" content="cloudflare-access">'
+        '<meta name="admin-auth-mode" content="cloudflare-access"><meta name="admin-image-limit" content="1500000">'
       );
       return new Response(html, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },

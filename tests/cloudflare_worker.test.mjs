@@ -21,8 +21,6 @@ const adminEmail = 'admin@example.com';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'worker-test-key', alg: 'RS256', use: 'sig' };
 const originalFetch = globalThis.fetch;
-const images = new Map();
-
 function accessToken() {
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'worker-test-key' })).toString('base64url');
   const claims = Buffer.from(JSON.stringify({
@@ -38,13 +36,14 @@ function accessToken() {
 
 function d1Binding() {
   function statement(sql, params) {
+    const bindings = params.map((param) => param instanceof ArrayBuffer ? Buffer.from(param) : param);
     return {
       sql,
-      params,
-      first: () => database.queryGet(sql, params),
-      all: async () => ({ results: await database.queryAll(sql, params) }),
+      params: bindings,
+      first: () => database.queryGet(sql, bindings),
+      all: async () => ({ results: await database.queryAll(sql, bindings) }),
       run: async () => {
-        const result = await database.queryRun(sql, params);
+        const result = await database.queryRun(sql, bindings);
         return { meta: { last_row_id: result.lastID, changes: result.changes } };
       },
     };
@@ -80,22 +79,6 @@ const assets = {
 const env = {
   DB: d1Binding(),
   ASSETS: assets,
-  UPLOADS: {
-    async put(key, value, options) {
-      images.set(key, { value: new Uint8Array(value), options });
-    },
-    async get(key) {
-      const object = images.get(key);
-      if (!object) return null;
-      return {
-        body: object.value,
-        httpEtag: '"test-etag"',
-        writeHttpMetadata(headers) {
-          headers.set('Content-Type', object.options.httpMetadata.contentType);
-        },
-      };
-    },
-  },
   ACCESS_TEAM_DOMAIN: teamDomain,
   ACCESS_AUD: audience,
   ADMIN_EMAIL: adminEmail,
@@ -106,6 +89,14 @@ before(async () => {
   await database.queryRun(`
     CREATE TABLE admin_sessions (
       token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL, expires_at INTEGER NOT NULL
+    );
+  `);
+  await database.queryRun(`
+    CREATE TABLE uploads (
+      filename TEXT PRIMARY KEY,
+      content_type TEXT NOT NULL,
+      data BLOB NOT NULL CHECK (length(data) <= 1500000),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
   globalThis.fetch = async (url) => {
@@ -250,7 +241,20 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
   const uploaded = await upload.json();
   const servedImage = await worker.fetch(new Request(base + uploaded.url), env);
   assert.equal(servedImage.status, 200);
+  assert.equal(servedImage.headers.get('Content-Type'), 'image/webp');
   assert.deepEqual(Buffer.from(await servedImage.arrayBuffer()), image);
+
+  const oversizedImage = await worker.fetch(new Request(base + '/api/admin/images', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'image/png',
+      'Cf-Access-Jwt-Assertion': assertion,
+      Cookie: sessionCookie,
+      Origin: base,
+    },
+    body: Buffer.alloc(1_500_001),
+  }), env);
+  assert.equal(oversizedImage.status, 413);
 
   const customerOrder = await worker.fetch(new Request(base + '/api/checkout', {
     method: 'POST',

@@ -11,6 +11,7 @@ function escapeHtml(value) {
 let currentAdminUser = null;
 let adminOrdersCache = [];
 let adminStore = {};
+const maxImageUploadBytes = Number(document.querySelector('meta[name="admin-image-limit"]')?.content || 5 * 1024 * 1024);
 const byId = (id) => document.getElementById(id);
 const adminPages = {
   orders: 'অর্ডার ব্যবস্থাপনা',
@@ -116,6 +117,11 @@ function bindImageFields(root) {
     input.addEventListener('change', previewImage);
     file.addEventListener('change', async () => {
       if (!file.files[0]) return;
+      if (file.files[0].size > maxImageUploadBytes) {
+        status.textContent = `ছবির আকার ${maxImageUploadBytes === 1500000 ? '1.5 MB' : '5 MB'}-এর বেশি হতে পারবে না।`;
+        file.value = '';
+        return;
+      }
       file.disabled = true;
       status.textContent = 'আপলোড হচ্ছে…';
       try {

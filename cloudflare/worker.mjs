@@ -1,4 +1,3 @@
-import { verifyAccess } from './access.mjs';
 import crypto from 'node:crypto';
 import storeModule from '../server/store.js';
 import validationModule from '../server/validation.js';
@@ -22,6 +21,9 @@ const { buildWorkbook } = workbookModule;
 const COOKIE_NAME = 'polo_mart_admin_session';
 const SESSION_SECONDS = 24 * 60 * 60;
 const MAX_UPLOAD_BYTES = 1_500_000;
+const PASSWORD_HASH_ITERATIONS = 100_000;
+const LOGIN_ATTEMPT_LIMIT = 5;
+const LOGIN_ATTEMPT_WINDOW = 15 * 60 * 1000;
 const IMAGE_TYPES = {
   'image/png': {
     extension: 'png',
@@ -87,17 +89,122 @@ function randomToken() {
   return randomBytes(32).toString('hex');
 }
 
+function validCredential(password) {
+  return typeof password === 'string' && password.length > 0 && password.length <= 128;
+}
+
+function hexBytes(value) {
+  return Uint8Array.from(value.match(/.{2}/g) || [], (byte) => Number.parseInt(byte, 16));
+}
+
+async function hashPassword(password, salt) {
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await globalThis.crypto.subtle.deriveBits({
+    name: 'PBKDF2',
+    salt: hexBytes(salt),
+    iterations: PASSWORD_HASH_ITERATIONS,
+    hash: 'SHA-256',
+  }, key, 256);
+  const hash = Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `pbkdf2-sha256$${PASSWORD_HASH_ITERATIONS}$${hash}`;
+}
+
+async function verifyPassword(password, storedHash, salt) {
+  const match = /^pbkdf2-sha256\$(\d+)\$([0-9a-f]{64})$/.exec(storedHash || '');
+  if (!match || !/^[0-9a-f]{32}$/i.test(salt || '')) return false;
+  const iterations = Number(match[1]);
+  if (!Number.isSafeInteger(iterations) || iterations < 10_000 || iterations > 500_000) return false;
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await globalThis.crypto.subtle.deriveBits({
+    name: 'PBKDF2',
+    salt: hexBytes(salt),
+    iterations,
+    hash: 'SHA-256',
+  }, key, 256);
+  const candidate = new Uint8Array(bits);
+  const expected = hexBytes(match[2]);
+  let difference = candidate.length ^ expected.length;
+  for (let index = 0; index < Math.min(candidate.length, expected.length); index += 1) {
+    difference |= candidate[index] ^ expected[index];
+  }
+  return difference === 0;
+}
+
+async function getAdminUser(env) {
+  let user = await queryGet(env, "SELECT * FROM admin_users WHERE username = 'admin';");
+  if (user && /^pbkdf2-sha256\$\d+\$[0-9a-f]{64}$/.test(user.password_hash) &&
+      /^[0-9a-f]{32}$/i.test(user.salt)) return user;
+  const password = env.ADMIN_PASSWORD;
+  if (!validCredential(password) || password.length < 12) {
+    throw new InputError('Admin password is not configured. Set the ADMIN_PASSWORD Worker secret.', 503);
+  }
+  const salt = randomBytes(16).toString('hex');
+  const passwordHash = await hashPassword(password, salt);
+  if (user) {
+    await queryRun(env, `
+      UPDATE admin_users SET password_hash = ?, salt = ?, role = 'superadmin' WHERE id = ?
+    `, [passwordHash, salt, user.id]);
+  } else {
+    await queryRun(env, `
+      INSERT OR IGNORE INTO admin_users (username, password_hash, salt, full_name, role)
+      VALUES ('admin', ?, ?, 'POLO mart Administrator', 'superadmin')
+    `, [passwordHash, salt]);
+  }
+  user = await queryGet(env, "SELECT * FROM admin_users WHERE username = 'admin';");
+  if (!user) throw new Error('Could not provision the admin account.');
+  return user;
+}
+
+async function enforceLoginLimit(env, ipAddress) {
+  const attempt = await queryGet(env, `
+    SELECT count, expires_at FROM login_attempts WHERE ip_address = ?
+  `, [ipAddress]);
+  if (attempt && attempt.count >= LOGIN_ATTEMPT_LIMIT && attempt.expires_at > Date.now()) {
+    throw new InputError('Too many login attempts. Try again later.', 429);
+  }
+}
+
+async function recordFailedLogin(env, ipAddress) {
+  const now = Date.now();
+  await queryRun(env, `
+    INSERT INTO login_attempts (ip_address, count, expires_at) VALUES (?, 1, ?)
+    ON CONFLICT(ip_address) DO UPDATE SET
+      count = CASE WHEN login_attempts.expires_at <= ? THEN 1 ELSE login_attempts.count + 1 END,
+      expires_at = ?;
+  `, [ipAddress, now + LOGIN_ATTEMPT_WINDOW, now, now + LOGIN_ATTEMPT_WINDOW]);
+}
+
+async function verifyCurrentPassword(env, admin, password) {
+  const user = await queryGet(env, 'SELECT * FROM admin_users WHERE id = ?;', [admin.user_id]);
+  if (!user || !validCredential(password) ||
+      !(await verifyPassword(password, user.password_hash, user.salt))) {
+    throw new InputError('The current password is incorrect.', 403);
+  }
+  return user;
+}
+
 async function requireAdmin(request, env) {
-  const identity = await verifyAccess(request, env);
   const token = cookieValue(request, COOKIE_NAME) || request.headers.get('x-admin-token');
   if (!token) throw new InputError('Admin session required.', 401);
   const session = await queryGet(env, `
     SELECT s.user_id, s.username, s.role, s.expires_at
     FROM admin_sessions s
-    WHERE s.token = ? AND s.expires_at > ? AND s.username = ?;
-  `, [token, Date.now(), identity.email]);
+    WHERE s.token = ? AND s.expires_at > ?;
+  `, [token, Date.now()]);
   if (!session) throw new InputError('Admin session expired. Continue to sign in again.', 401);
-  return { ...session, identity, token };
+  return { ...session, token };
 }
 
 async function readStoreFor(env, includeRevisions = false) {
@@ -932,14 +1039,33 @@ async function websiteApi(request, env, pathname, admin, body) {
   }
   if (request.method === 'PATCH' && pathname === '/api/admin/payments') {
     if (admin.role !== 'superadmin') throw new InputError('A store owner account is required.', 403);
-    const { payments, revision: expected } = record(body, 'Payment settings');
+    const { payments, revision: expected, password } = record(body, 'Payment settings');
+    await verifyCurrentPassword(env, admin, password);
     const methods = validatePayments(payments);
     const revision = await updateRevision(env, 'payment', expected, [['payments', methods]], admin, request,
       'save_payment_settings', 'Mobile payment and COD settings updated');
     return json({ success: true, revision, payments: methods });
   }
   if (request.method === 'POST' && pathname === '/api/admin/password') {
-    return json({ error: 'Admin access is managed through Cloudflare Access.', error_key: 'access_managed' }, 410);
+    const { password, new_password: newPassword } = record(body, 'Password change');
+    if (typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 128) {
+      throw new InputError('Use 12 to 128 characters for the new password.');
+    }
+    const user = await verifyCurrentPassword(env, admin, password);
+    if (await verifyPassword(newPassword, user.password_hash, user.salt)) {
+      throw new InputError('Choose a different password.');
+    }
+    const salt = randomBytes(16).toString('hex');
+    const passwordHash = await hashPassword(newPassword, salt);
+    const token = randomToken();
+    await queryBatch(env, [
+      ['UPDATE admin_users SET password_hash = ?, salt = ? WHERE id = ?;', [passwordHash, salt, user.id]],
+      ['DELETE FROM admin_sessions;', []],
+      ['INSERT INTO admin_sessions (token, user_id, username, role, expires_at) VALUES (?, ?, ?, ?, ?);',
+        [token, user.id, user.username, user.role, Date.now() + SESSION_SECONDS * 1000]],
+    ]);
+    await audit(env, admin, request, 'change_admin_password', 'Other sessions signed out');
+    return json({ success: true }, 200, { 'Set-Cookie': sessionCookie(token) });
   }
   if (request.method === 'POST' && pathname === '/api/admin/images') {
     const type = (request.headers.get('content-type') || '').split(';')[0].trim();
@@ -1107,20 +1233,25 @@ async function adminStats(env) {
 }
 
 async function login(request, env) {
-  const identity = await verifyAccess(request, env);
-  await queryRun(env, `
-    INSERT OR IGNORE INTO admin_users (username, password_hash, salt, full_name, role)
-    VALUES (?, 'cloudflare-access', 'cloudflare-access', ?, 'superadmin');
-  `, [identity.email, identity.name]);
-  const user = await queryGet(env, 'SELECT * FROM admin_users WHERE username = ?;', [identity.email]);
-  if (!user) throw new Error('Could not provision the authorized Cloudflare administrator.');
+  const { username, password } = record(await requestJson(request), 'Login');
+  if (typeof username !== 'string' || !username.trim() || username.length > 80 || !validCredential(password)) {
+    throw new InputError('Username and password required');
+  }
+  const ipAddress = request.headers.get('CF-Connecting-IP') || 'unknown';
+  await enforceLoginLimit(env, ipAddress);
+  const user = username.trim() === 'admin' ? await getAdminUser(env) : null;
+  if (!user || !await verifyPassword(password, user.password_hash, user.salt)) {
+    await recordFailedLogin(env, ipAddress);
+    throw new InputError('Invalid admin username or password.', 401);
+  }
+  await queryRun(env, 'DELETE FROM login_attempts WHERE ip_address = ?;', [ipAddress]);
   const token = randomToken();
   await queryRun(env, `
     INSERT INTO admin_sessions (token, user_id, username, role, expires_at) VALUES (?, ?, ?, ?, ?);
   `, [token, user.id, user.username, user.role, Date.now() + SESSION_SECONDS * 1000]);
   await queryRun(env, `
     INSERT INTO audit_logs (admin_username, action, details, ip_address)
-    VALUES (?, 'login_success', 'Cloudflare Access session created', ?);
+    VALUES (?, 'login_success', 'Password session created', ?);
   `, [user.username, request.headers.get('CF-Connecting-IP') || '']);
   return json({
     success: true,
@@ -1154,7 +1285,6 @@ async function adminApi(request, env, pathname) {
   }
   if (request.method === 'POST' && pathname === '/api/admin/login') return login(request, env);
   if (request.method === 'POST' && pathname === '/api/admin/logout') {
-    await verifyAccess(request, env);
     return removeSession(request, env);
   }
 
@@ -1240,12 +1370,11 @@ async function handle(request, env) {
     if (pathname.startsWith('/uploads/')) return await serveUpload(request, env, pathname);
     if (pathname === '/admin' || pathname === '/admin/products' ||
         pathname === '/admin/website' || pathname === '/admin.html') {
-      await verifyAccess(request, env);
       const page = await env.ASSETS.fetch(new Request(new URL('/admin.html', url.origin), request));
       if (!page.ok) return page;
       const html = (await page.text()).replace(
         '<meta name="admin-auth-mode" content="password">',
-        '<meta name="admin-auth-mode" content="cloudflare-access"><meta name="admin-image-limit" content="1500000">'
+        '<meta name="admin-auth-mode" content="password"><meta name="admin-image-limit" content="1500000">'
       );
       return new Response(html, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },

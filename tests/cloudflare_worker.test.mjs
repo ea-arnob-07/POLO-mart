@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,24 +14,7 @@ process.env.NODE_ENV = 'test';
 const database = (await import('../server/db.js')).default;
 const { default: workerModule } = await import('../cloudflare/worker.mjs');
 const worker = workerModule;
-const teamDomain = 'polo-team.cloudflareaccess.com';
-const audience = 'polo-admin-audience';
-const adminEmail = 'admin@example.com';
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'worker-test-key', alg: 'RS256', use: 'sig' };
-const originalFetch = globalThis.fetch;
-function accessToken() {
-  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'worker-test-key' })).toString('base64url');
-  const claims = Buffer.from(JSON.stringify({
-    iss: `https://${teamDomain}`,
-    aud: [audience],
-    exp: Math.floor(Date.now() / 1000) + 60,
-    email: adminEmail,
-    name: 'Store Admin',
-  })).toString('base64url');
-  const input = `${header}.${claims}`;
-  return `${input}.${sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')}`;
-}
+const adminPassword = 'cloudflare-worker-test-password';
 
 function d1Binding() {
   function statement(sql, params) {
@@ -79,39 +61,38 @@ const assets = {
 const env = {
   DB: d1Binding(),
   ASSETS: assets,
-  ACCESS_TEAM_DOMAIN: teamDomain,
-  ACCESS_AUD: audience,
-  ADMIN_EMAIL: adminEmail,
+  ADMIN_PASSWORD: adminPassword,
 };
 
 before(async () => {
   await database.initDatabase();
+  await database.queryRun('DELETE FROM admin_users;');
   await database.queryRun(`
-    CREATE TABLE admin_sessions (
+    CREATE TABLE IF NOT EXISTS admin_sessions (
       token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL, expires_at INTEGER NOT NULL
     );
   `);
   await database.queryRun(`
-    CREATE TABLE uploads (
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      ip_address TEXT PRIMARY KEY, count INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    );
+  `);
+  await database.queryRun(`
+    CREATE TABLE IF NOT EXISTS uploads (
       filename TEXT PRIMARY KEY,
       content_type TEXT NOT NULL,
       data BLOB NOT NULL CHECK (length(data) <= 1500000),
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
-  globalThis.fetch = async (url) => {
-    if (String(url) === `https://${teamDomain}/cdn-cgi/access/certs`) return Response.json({ keys: [jwk] });
-    return originalFetch(url);
-  };
 });
 
 after(async () => {
-  globalThis.fetch = originalFetch;
   await new Promise((resolve, reject) => database.db.close((error) => error ? reject(error) : resolve()));
   fs.rmSync(testDirectory, { recursive: true, force: true });
 });
 
-test('Cloudflare Worker serves the store, checks out atomically, and restricts admin operations to Access', async () => {
+test('Cloudflare Worker serves the store, checks out atomically, and protects admin operations with password sessions', async () => {
   const base = 'https://store.example.com';
   const publicProducts = await worker.fetch(new Request(base + '/api/products'), env);
   assert.equal(publicProducts.status, 200);
@@ -123,26 +104,32 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
   assert.equal(storeResponse.status, 200);
   assert.match(await storeResponse.text(), /<title>POLO mart/);
 
-  const blocked = await worker.fetch(new Request(base + '/admin'), env);
+  const adminPage = await worker.fetch(new Request(base + '/admin'), env);
+  assert.equal(adminPage.status, 200);
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /admin-auth-mode" content="password"/);
+  assert.match(adminHtml, /admin-image-limit" content="1500000"/);
+
+  const blocked = await worker.fetch(new Request(base + '/api/admin/products'), env);
   assert.equal(blocked.status, 401);
 
-  const assertion = accessToken();
-  const adminPage = await worker.fetch(new Request(base + '/admin', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion },
+  const invalidLogin = await worker.fetch(new Request(base + '/api/admin/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: base },
+    body: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
   }), env);
-  assert.equal(adminPage.status, 200);
-  assert.match(await adminPage.text(), /admin-auth-mode" content="cloudflare-access"/);
+  assert.equal(invalidLogin.status, 401);
 
   const login = await worker.fetch(new Request(base + '/api/admin/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Cf-Access-Jwt-Assertion': assertion },
-    body: '{}',
+    headers: { 'Content-Type': 'application/json', Origin: base },
+    body: JSON.stringify({ username: 'admin', password: adminPassword }),
   }), env);
   assert.equal(login.status, 200);
   const sessionCookie = login.headers.get('Set-Cookie').split(';')[0];
 
   const adminProductsResponse = await worker.fetch(new Request(base + '/api/admin/products', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion, Cookie: sessionCookie },
+    headers: { Cookie: sessionCookie },
   }), env);
   assert.equal(adminProductsResponse.status, 200);
   const adminProducts = await adminProductsResponse.json();
@@ -151,7 +138,6 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
   assert.equal(typeof navyVariant.stock, 'number');
 
   const noSession = await worker.fetch(new Request(base + '/api/admin/products', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion },
   }), env);
   assert.equal(noSession.status, 401);
 
@@ -159,7 +145,6 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      'Cf-Access-Jwt-Assertion': assertion,
       Cookie: sessionCookie,
       Origin: base,
     },
@@ -167,7 +152,7 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
   }), env);
   assert.equal(updateVariant.status, 200);
   const updatedProducts = await (await worker.fetch(new Request(base + '/api/admin/products', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion, Cookie: sessionCookie },
+    headers: { Cookie: sessionCookie },
   }), env)).json();
   assert.equal(updatedProducts.find(({ slug }) => slug === 'classic-navy-polo')
     .variants.find(({ id }) => id === navyVariant.id).stock, 9);
@@ -176,7 +161,6 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Cf-Access-Jwt-Assertion': assertion,
       Cookie: sessionCookie,
       Origin: base,
     },
@@ -187,7 +171,6 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Cf-Access-Jwt-Assertion': assertion,
       Cookie: sessionCookie,
       Origin: base,
     },
@@ -207,20 +190,20 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
   assert.equal(Object.hasOwn((await publicBag.json()).variants[0], 'stock'), false);
 
   const website = await (await worker.fetch(new Request(base + '/api/admin/website', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion, Cookie: sessionCookie },
+    headers: { Cookie: sessionCookie },
   }), env)).json();
   website.settings.payments.bkash.name_en = 'bKash Store';
   const savePayments = await worker.fetch(new Request(base + '/api/admin/payments', {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      'Cf-Access-Jwt-Assertion': assertion,
       Cookie: sessionCookie,
       Origin: base,
     },
     body: JSON.stringify({
       payments: website.settings.payments,
       revision: website.revisions.payments,
+      password: adminPassword,
     }),
   }), env);
   assert.equal(savePayments.status, 200);
@@ -231,7 +214,6 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
     method: 'POST',
     headers: {
       'Content-Type': 'image/webp',
-      'Cf-Access-Jwt-Assertion': assertion,
       Cookie: sessionCookie,
       Origin: base,
     },
@@ -248,7 +230,6 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
     method: 'POST',
     headers: {
       'Content-Type': 'image/png',
-      'Cf-Access-Jwt-Assertion': assertion,
       Cookie: sessionCookie,
       Origin: base,
     },
@@ -279,26 +260,42 @@ test('Cloudflare Worker serves the store, checks out atomically, and restricts a
   assert.equal((await tracked.json()).items.length, 1);
 
   const workbook = await worker.fetch(new Request(base + '/api/admin/orders/export.xlsx', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion, Cookie: sessionCookie },
+    headers: { Cookie: sessionCookie },
   }), env);
   assert.equal(workbook.status, 200);
   assert.equal(workbook.headers.get('Content-Type'),
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   const backup = await worker.fetch(new Request(base + '/api/admin/export', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion, Cookie: sessionCookie },
+    headers: { Cookie: sessionCookie },
   }), env);
   assert.equal(backup.status, 200);
   assert.equal((await backup.json()).orders.length, 1);
 
-  await worker.fetch(new Request(base + '/api/admin/logout', {
+  const passwordChange = await worker.fetch(new Request(base + '/api/admin/password', {
     method: 'POST',
     headers: {
-      'Cf-Access-Jwt-Assertion': assertion,
+      'Content-Type': 'application/json',
       Cookie: sessionCookie,
+      Origin: base,
     },
+    body: JSON.stringify({ password: adminPassword, new_password: 'a-new-secure-test-password' }),
   }), env);
-  const loggedOut = await worker.fetch(new Request(base + '/api/admin/products', {
-    headers: { 'Cf-Access-Jwt-Assertion': assertion, Cookie: sessionCookie },
+  assert.equal(passwordChange.status, 200);
+  const renewedCookie = passwordChange.headers.get('Set-Cookie').split(';')[0];
+  const loggedOutOldSession = await worker.fetch(new Request(base + '/api/admin/products', {
+    headers: { Cookie: sessionCookie },
   }), env);
-  assert.equal(loggedOut.status, 401);
+  assert.equal(loggedOutOldSession.status, 401);
+
+  const newPasswordLogin = await worker.fetch(new Request(base + '/api/admin/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: base },
+    body: JSON.stringify({ username: 'admin', password: 'a-new-secure-test-password' }),
+  }), env);
+  assert.equal(newPasswordLogin.status, 200);
+
+  await worker.fetch(new Request(base + '/api/admin/logout', {
+    method: 'POST',
+    headers: { Cookie: renewedCookie },
+  }), env);
 });

@@ -85,7 +85,7 @@ These values seed a new database. Once saved in the admin dashboard, website set
 | `/admin/products` | Manage products, categories, photos, descriptions, prices, sizes, and per-size stock |
 | `/admin/website` | Update branding, contact information, announcements, Bangla and English copy, SEO, theme, section visibility, delivery areas, and payment methods |
 
-On the local/Render app, changing mobile-payment settings requires the current admin password. On Cloudflare, the configured Cloudflare Access identity authorizes admin changes. Mobile payments are verified manually using the customer's order code and transaction ID. Orders retain snapshots of their items, prices, delivery fee, and payment details.
+On the local/Render app and Cloudflare Worker, changing mobile-payment settings requires the current admin password. Mobile payments are verified manually using the customer's order code and transaction ID. Orders retain snapshots of their items, prices, delivery fee, and payment details.
 
 Uploaded images can be JPG, PNG, or WebP up to 5 MB on the local/Render app. Cloudflare uploads are limited to 1.5 MB per image because they are stored in D1. Product and site images can also use HTTPS image URLs.
 
@@ -112,9 +112,9 @@ The Render service starts with a fresh SQLite database; the local `data/` direct
 
 ### Deploy to Cloudflare Workers (free-tier option)
 
-The Cloudflare deployment uses Workers for the application, D1 for the database and admin-uploaded images, and Cloudflare Access for admin authentication. It is a separate backend from the local/Render Express app. Admin sign-in uses the allowed Cloudflare Access identity instead of the local password form. Cloudflare image uploads are limited to 1.5 MB per JPG, PNG, or WebP image to stay within D1's row-size limit; local/Render uploads remain limited to 5 MB.
+The Cloudflare deployment uses Workers for the application and D1 for the database and admin-uploaded images. It is a separate backend from the local/Render Express app and uses password-based admin authentication without a Cloudflare Zero Trust subscription. Cloudflare image uploads are limited to 1.5 MB per JPG, PNG, or WebP image to stay within D1's row-size limit; local/Render uploads remain limited to 5 MB.
 
-Cloudflare Access requires an active domain in your Cloudflare account. If moving DNS from another provider, copy and verify all existing DNS records—including MX, SPF, DKIM, and DMARC records—before changing nameservers. Do not proceed with a nameserver change until the existing mail and website records are accounted for.
+If moving DNS from another provider, copy and verify all existing DNS records—including MX, SPF, DKIM, and DMARC records—before changing nameservers. Do not proceed with a nameserver change until the existing mail and website records are accounted for.
 
 1. Add your domain to Cloudflare and complete its DNS setup. Keep the storefront hostname available for the Worker.
 2. Install dependencies with `npm ci`, then authenticate Wrangler with `npx wrangler login`.
@@ -125,15 +125,13 @@ Cloudflare Access requires an active domain in your Cloudflare account. If movin
    ```
 
 4. Copy the D1 database ID from Wrangler's output into `wrangler.jsonc` as `database_id`.
-5. Add the required Worker secrets:
+5. Set the initial Worker admin password:
 
    ```bash
-   npx wrangler secret put ACCESS_TEAM_DOMAIN
-   npx wrangler secret put ACCESS_AUD
-   npx wrangler secret put ADMIN_EMAIL
+   npx wrangler secret put ADMIN_PASSWORD
    ```
 
-   Use your Cloudflare Access team domain (for example, `your-team.cloudflareaccess.com`), the Access application's audience tag, and the exact email allowed to administer the store.
+   Enter a unique password between 12 and 128 characters when Wrangler prompts. The Cloudflare admin username is `admin`. The initial password is hashed into D1 on first login; change it from the admin dashboard after signing in.
 6. Apply the schema and starter catalogue, then deploy:
 
    ```bash
@@ -141,8 +139,7 @@ Cloudflare Access requires an active domain in your Cloudflare account. If movin
    npm run cf:deploy
    ```
 
-7. In Cloudflare Zero Trust, create a self-hosted Access application for the admin paths `/admin*` and `/api/admin/*`. Add an Allow policy for the same administrator email configured in `ADMIN_EMAIL`; leave the storefront and public `/api/*` routes public.
-8. Attach your storefront hostname to the Worker and verify the public site, checkout, admin pages, and image uploads.
+7. Attach your storefront hostname to the Worker and verify the public site, checkout, admin pages, and image uploads.
 
 The Worker starts with a fresh D1 database and starter catalogue. It does not import the local SQLite database, customer/order records, or existing uploaded files. Workers Free has a 10 ms CPU limit per request and daily usage quotas; review Cloudflare's [current limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 quotas](https://developers.cloudflare.com/d1/platform/pricing/) before relying on the free tier for production.
 

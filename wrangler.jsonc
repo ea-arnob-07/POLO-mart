@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "polomart",
+  "name": "polo-mart",
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-12-06",
   "assets": {

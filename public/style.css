@@ -213,7 +213,7 @@ html:lang(en) .announcement-text {
 .announcement-contact {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 30px;
   flex: 0 0 auto;
   color: var(--c-gold);
 }
@@ -249,7 +249,7 @@ html:lang(en) .announcement-text {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 0;
+  padding: 8px 0;
   gap: 16px;
 }
 
@@ -257,12 +257,14 @@ html:lang(en) .announcement-text {
 .brand-link {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   text-decoration: none;
 }
 
 .header-logo-img {
-  height: 52px;
+  height: 44px;
   width: auto;
   max-width: 140px;
   object-fit: contain;
@@ -287,26 +289,23 @@ html:lang(en) .announcement-text {
   letter-spacing: -0.01em;
 }
 
-.brand-slogan-bn {
-  font-size: 0.76rem;
-  color: var(--c-forest-green);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
 /* Nav Menu */
 .main-nav {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 24px;
+  justify-content: center;
+  min-width: 0;
+  gap: clamp(6px, 1vw, 12px);
 }
 
 .nav-link {
   font-weight: 600;
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   color: var(--c-text-primary);
-  padding: 6px 4px;
+  padding: 4px 2px;
   position: relative;
+  white-space: nowrap;
 }
 
 .nav-link::after {
@@ -332,8 +331,9 @@ html:lang(en) .announcement-text {
 /* Header Actions */
 .header-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 
 /* Language Switcher */
@@ -342,9 +342,9 @@ html:lang(en) .announcement-text {
   align-items: center;
   background: var(--c-cream-surface);
   border: 1px solid var(--c-border);
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: var(--radius-pill);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--c-forest-green);
   transition: all var(--transition-fast);
@@ -360,13 +360,13 @@ html:lang(en) .announcement-text {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: var(--c-forest-green);
   color: var(--c-white);
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-radius: var(--radius-pill);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.86rem;
   transition: all var(--transition-normal);
   box-shadow: var(--shadow-sm);
 }
@@ -380,10 +380,10 @@ html:lang(en) .announcement-text {
 .cart-badge {
   background: var(--c-gold);
   color: var(--c-forest-dark);
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  min-width: 20px;
-  height: 20px;
+  min-width: 18px;
+  height: 18px;
   border-radius: var(--radius-pill);
   display: flex;
   align-items: center;
@@ -1731,35 +1731,6 @@ html:lang(en) .announcement-text {
   opacity: 0.4;
 }
 
-.hero-float-badge {
-  position: absolute;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-pill);
-  padding: 8px 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: var(--shadow-md);
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--c-forest-dark);
-  z-index: 3;
-  animation: floatPulse 4s ease-in-out infinite;
-}
-
-.hero-float-badge.badge-bottom-right {
-  bottom: 84px;
-  right: 18px;
-}
-
-@keyframes floatPulse {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-
 /* ----------------------------------------------------
    Continuous Animated Marquee Ticker Strip
    ---------------------------------------------------- */
@@ -1787,16 +1758,11 @@ html:lang(en) .announcement-text {
 .ticker-item {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   padding: 0 28px;
   font-size: 0.92rem;
   font-weight: 600;
   color: #FAF6EE;
   white-space: nowrap;
-}
-
-.ticker-item .ticker-icon {
-  font-size: 1.15rem;
 }
 
 .ticker-sep {
@@ -2473,7 +2439,6 @@ html:lang(en) .announcement-text {
 
 @media (prefers-reduced-motion: reduce) {
   .ticker-track,
-  .hero-float-badge,
   .floating-whatsapp-pulse {
     animation: none;
   }
@@ -2530,7 +2495,28 @@ html:lang(en) .announcement-text {
 
 @media (max-width: 768px) {
   .header-main {
-    padding: 10px;
+    padding: 6px 10px;
+  }
+  .header-logo-img {
+    height: 40px;
+  }
+  .brand-link {
+    gap: 7px;
+  }
+  .brand-name-bn {
+    font-size: 1.15rem;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  .cart-toggle-btn {
+    gap: 5px;
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+  .cart-toggle-btn svg {
+    width: 16px;
+    height: 16px;
   }
   .main-nav {
     display: none;

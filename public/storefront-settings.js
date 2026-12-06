@@ -98,9 +98,6 @@ function updateBrand() {
     } else element.content = t(key);
   });
   document.querySelectorAll('[data-brand-name]').forEach((element) => { element.textContent = name; });
-  document.querySelectorAll('[data-brand-slogan]').forEach((element) => {
-    if (settings['brand_slogan_' + state.lang] !== undefined) element.textContent = settings['brand_slogan_' + state.lang];
-  });
   document.querySelectorAll('[data-brand-logo]').forEach((img) => {
     if (settings.logo) img.src = settings.logo;
     img.alt = name;

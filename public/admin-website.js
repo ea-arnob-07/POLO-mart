@@ -64,7 +64,6 @@ async function saveWebsite(changes) {
 function brandingPanel(root, settings) {
   const labels = {
     brand_name_bn: 'দোকানের নাম (বাংলা)', brand_name_en: 'দোকানের নাম (English)',
-    brand_slogan_bn: 'ট্যাগলাইন (বাংলা)', brand_slogan_en: 'ট্যাগলাইন (English)',
     contact_phone: 'হটলাইন', contact_email: 'ইমেইল',
     business_address: 'দোকানের ঠিকানা (বাংলা)', business_address_en: 'দোকানের ঠিকানা (English)',
     facebook_url: 'Facebook লিংক', instagram_url: 'Instagram লিংক',

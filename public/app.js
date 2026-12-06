@@ -475,7 +475,7 @@ function renderProducts() {
               <span>${tx('add_btn')}</span>
             </button>
             <button type="button" class="btn-card-buynow" data-stock-action onclick="handleCardBuyNow(${id})">
-              <span>⚡ ${tx('buy_now')}</span>
+              <span>${tx('buy_now')}</span>
             </button>
           </div>
         </div>

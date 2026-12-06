@@ -295,12 +295,13 @@ function deliveryPanel(root, settings) {
 }
 
 function paymentsPanel(root, settings) {
+  const accessAuthMode = document.querySelector('meta[name="admin-auth-mode"]')?.content === 'cloudflare-access';
   if (currentAdminUser.role !== 'superadmin') {
     root.textContent = 'পেমেন্ট পরিবর্তনের অধিকার স্টোরের মালিকের অ্যাকাউন্টে আছে।';
     return;
   }
   const form = websiteForm(root, 'পেমেন্টের নাম ও নম্বর', `
-    <p class="editor-hint">গ্রাহক checkout-এ এই নাম ও নম্বর দেখবেন। পেমেন্টের তথ্য সেভ করার জন্য বর্তমান পাসওয়ার্ড দিন।</p>
+    <p class="editor-hint">গ্রাহক checkout-এ এই নাম ও নম্বর দেখবেন।</p>
     <div class="editor-grid">${Object.entries(settings.payments).map(([id, method]) => `
       <fieldset class="editor-row" data-method-id="${escapeHtml(id)}">
         <legend>${escapeHtml(paymentLabels[id])}</legend>
@@ -309,13 +310,17 @@ function paymentsPanel(root, settings) {
         ${textField('দেখানো নাম (English)', 'name_en', method.name_en, { maxlength: 75 })}
         ${id === 'cod' ? '' : textField('গ্রহণকারী অ্যাকাউন্ট নম্বর', 'number', method.number, { maxlength: 30, type: 'tel' })}
       </fieldset>`).join('')}</div>
-    ${textField('বর্তমান পাসওয়ার্ড', 'password', '', { type: 'password', required: true, maxlength: 128 })}`,
+    ${accessAuthMode ? '' : textField('বর্তমান পাসওয়ার্ড', 'password', '', { type: 'password', required: true, maxlength: 128 })}`,
     'পেমেন্ট সেটিংস সেভ করুন');
-  form.elements.password.autocomplete = 'current-password';
+  if (!accessAuthMode) form.elements.password.autocomplete = 'current-password';
   bindEditorSave(form, async () => {
     const payments = Object.fromEntries(Array.from(form.querySelectorAll('[data-method-id]'), (row) => [row.dataset.methodId, rowData(row)]));
     const { revision, payments: saved } = await adminApi('/api/admin/payments', {
-      method: 'PATCH', body: { payments, password: form.elements.password.value, revision: websiteEditor.revisions.payments },
+      method: 'PATCH', body: {
+        payments,
+        revision: websiteEditor.revisions.payments,
+        ...(accessAuthMode ? {} : { password: form.elements.password.value }),
+      },
     });
     websiteEditor.settings.payments = saved;
     websiteEditor.revisions.payments = revision;
@@ -323,11 +328,21 @@ function paymentsPanel(root, settings) {
       const number = row.querySelector('[name=number]');
       if (number) number.value = saved[row.dataset.methodId].number;
     }
-    form.elements.password.value = '';
+    if (!accessAuthMode) form.elements.password.value = '';
   });
 }
 
 function accountPanel(root) {
+  const accessAuthMode = document.querySelector('meta[name="admin-auth-mode"]')?.content === 'cloudflare-access';
+  if (accessAuthMode) {
+    root.innerHTML = `
+      <section class="editor-panel">
+        <h3>অ্যাডমিন অ্যাক্সেস</h3>
+        <p class="editor-hint">এই স্টোর Cloudflare Access দিয়ে সুরক্ষিত। অ্যাডমিনের ইমেইল ও অ্যাক্সেস নীতি Cloudflare Zero Trust ড্যাশবোর্ড থেকে পরিচালনা করুন।</p>
+        <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare Access খুলুন</a>
+      </section>`;
+    return;
+  }
   const form = websiteForm(root, 'অ্যাডমিন পাসওয়ার্ড', `
     <p class="editor-hint">নতুন পাসওয়ার্ডে অন্তত ১২ অক্ষর দিন। সেভ করলে অন্য অ্যাডমিন সেশনগুলো সাইন আউট হবে।</p>
     <div class="editor-grid">

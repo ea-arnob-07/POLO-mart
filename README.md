@@ -85,7 +85,7 @@ These values seed a new database. Once saved in the admin dashboard, website set
 | `/admin/products` | Manage products, categories, photos, descriptions, prices, sizes, and per-size stock |
 | `/admin/website` | Update branding, contact information, announcements, Bangla and English copy, SEO, theme, section visibility, delivery areas, and payment methods |
 
-Changing mobile-payment settings requires the current admin password. Mobile payments are verified manually using the customer's order code and transaction ID. Orders retain snapshots of their items, prices, delivery fee, and payment details.
+On the local/Render app, changing mobile-payment settings requires the current admin password. On Cloudflare, the configured Cloudflare Access identity authorizes admin changes. Mobile payments are verified manually using the customer's order code and transaction ID. Orders retain snapshots of their items, prices, delivery fee, and payment details.
 
 Uploaded images can be JPG, PNG, or WebP up to 5 MB. Product and site images can also use HTTPS image URLs.
 
@@ -109,6 +109,43 @@ The repository includes a Render Blueprint in `render.yaml`. It configures the N
 5. Update the store's contact, payment, product, and delivery information in the admin dashboard before sharing the site.
 
 The Render service starts with a fresh SQLite database; the local `data/` directory is not pushed to GitHub or uploaded automatically. The application seeds its starter catalogue on first run. If you need to migrate an existing store, back up and transfer its database and uploads separately and securely.
+
+### Deploy to Cloudflare Workers (free-tier option)
+
+The Cloudflare deployment uses Workers for the application, D1 for its database, R2 for admin-uploaded images, and Cloudflare Access for admin authentication. It is a separate backend from the local/Render Express app. Admin sign-in uses the allowed Cloudflare Access identity instead of the local password form.
+
+Cloudflare Access requires an active domain in your Cloudflare account. If moving DNS from another provider, copy and verify all existing DNS records—including MX, SPF, DKIM, and DMARC records—before changing nameservers. Do not proceed with a nameserver change until the existing mail and website records are accounted for.
+
+1. Add your domain to Cloudflare and complete its DNS setup. Keep the storefront hostname available for the Worker.
+2. Install dependencies with `npm ci`, then authenticate Wrangler with `npx wrangler login`.
+3. Create the database and bucket:
+
+   ```bash
+   npx wrangler d1 create polo-mart
+   npx wrangler r2 bucket create polo-mart-uploads
+   ```
+
+4. Copy the D1 database ID from Wrangler's output into `wrangler.jsonc` as `database_id`.
+5. Add the required Worker secrets:
+
+   ```bash
+   npx wrangler secret put ACCESS_TEAM_DOMAIN
+   npx wrangler secret put ACCESS_AUD
+   npx wrangler secret put ADMIN_EMAIL
+   ```
+
+   Use your Cloudflare Access team domain (for example, `your-team.cloudflareaccess.com`), the Access application's audience tag, and the exact email allowed to administer the store.
+6. Apply the schema and starter catalogue, then deploy:
+
+   ```bash
+   npm run cf:db:remote
+   npm run cf:deploy
+   ```
+
+7. In Cloudflare Zero Trust, create a self-hosted Access application for the admin paths `/admin*` and `/api/admin/*`. Add an Allow policy for the same administrator email configured in `ADMIN_EMAIL`; leave the storefront and public `/api/*` routes public.
+8. Attach your storefront hostname to the Worker and verify the public site, checkout, admin pages, and image uploads.
+
+The Worker starts with a fresh D1 database and starter catalogue. It does not import the local SQLite database, customer/order records, or existing uploaded files. Workers Free has a 10 ms CPU limit per request and daily usage quotas; review Cloudflare's [current limits](https://developers.cloudflare.com/workers/platform/limits/) and the included [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [R2](https://developers.cloudflare.com/r2/pricing/) quotas before relying on the free tier for production.
 
 ## API overview
 
@@ -135,8 +172,10 @@ The integration suite uses a temporary SQLite database and covers catalogue, che
 ```text
 public/    Storefront, admin UI, styles, and static assets
 server/    Express app, SQLite access, validation, and admin APIs
+cloudflare/ Cloudflare Worker entry point and D1 migrations
 tests/     Integration tests
 data/      Runtime database and uploaded files (not committed)
+wrangler.jsonc Cloudflare deployment configuration
 ```
 
 ## Payment artwork

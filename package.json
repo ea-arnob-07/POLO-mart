@@ -6,7 +6,11 @@
     "start": "node server/server.js",
     "dev": "node server/server.js",
     "build": "npm rebuild sqlite3 --build-from-source",
-    "test": "node tests/test_suite.js"
+    "test": "node --test tests/test_suite.js tests/cloudflare_access.test.mjs tests/cloudflare_worker.test.mjs",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "wrangler deploy",
+    "cf:db:local": "wrangler d1 migrations apply polo-mart --local",
+    "cf:db:remote": "wrangler d1 migrations apply polo-mart --remote"
   },
   "keywords": [],
   "author": "",
@@ -21,5 +25,8 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

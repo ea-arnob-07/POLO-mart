@@ -220,20 +220,27 @@ function showAdminDashboard() {
 // Login Handler
 function initLoginForm() {
   const form = document.getElementById('admin-login-form');
+  const accessAuthMode = document.querySelector('meta[name="admin-auth-mode"]')?.content === 'cloudflare-access';
+  if (accessAuthMode) {
+    form.innerHTML = `
+      <p class="login-footer-hint">Cloudflare Access দিয়ে সাইন ইন সম্পন্ন হয়েছে। অ্যাডমিন ড্যাশবোর্ড খুলতে নিচের বাটনে চাপ দিন।</p>
+      <button type="submit" id="login-submit-btn" class="login-btn">ড্যাশবোর্ডে যান</button>`;
+  }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const username = document.getElementById('login-username').value;
-    const password = document.getElementById('login-password').value;
     const btn = document.getElementById('login-submit-btn');
 
     btn.disabled = true;
-    btn.textContent = 'লগইন হচ্ছে...';
+    btn.textContent = accessAuthMode ? 'যাচাই হচ্ছে...' : 'লগইন হচ্ছে...';
 
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(accessAuthMode ? {} : {
+          username: document.getElementById('login-username').value,
+          password: document.getElementById('login-password').value,
+        }),
       });
 
       const data = await res.json();
@@ -249,7 +256,7 @@ function initLoginForm() {
       alert(err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = 'লগইন করুন (Secure Login)';
+      btn.textContent = accessAuthMode ? 'ড্যাশবোর্ডে যান' : 'লগইন করুন (Secure Login)';
     }
   });
 }
